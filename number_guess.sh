@@ -1,52 +1,71 @@
 #!/bin/bash
+# A number gessing game with a random number between 1 to 1000 that player must gess
+# define a PSQL connection
+PSQL="psql --username=freecodecamp --dbname=number_guess -t --no-align -c"
 
-PSQL="psql --username=freecodecamp --dbname=number_guess --tuples-only -c"
+# generate a random number
+SECRET_NUMBER=$(( RANDOM % 1000 + 1 ))
 
-RANDOM_NUMBER=$(( 1 + $RANDOM % 1000 ))
-COUNT_GUESSES=0
-GUESS_NUMBER=-1
+# generate a start (0 guesses) 
+NUMBER_OF_GUESSES=0
 
 echo "Enter your username:"
 read USERNAME
 
-# check if the name is in users table
-USER_ID=$($PSQL "select user_id from users where username='$USERNAME'")
-echo $USER_ID;
+# check if the user exist
+USER_INFO=$($PSQL "
+SELECT u.user_id,
+       COUNT(g.game_id),
+       MIN(g.guesses),
+FROM users u
+LEFT JOIN games g ON u.user_id = g.user_id
+WHERE u.username = '$USERNAME'
+GROUP BY u.user_id;
+")
 
-
-if [[ -z $USER_ID ]]
+# if user doesn't exist
+if [[ -z $USER_INFO ]]
 then
-  echo "Welcome, $USERNAME! It looks like this is your first time here."
-  # the user is NOT in db, so insert username
-  INSERT_USER=$($PSQL "insert into users (username) values ('$USERNAME')")
   
+  # insert in to the users table
+  $PSQL "INSERT INTO users(username) VALUES('$USERNAME');" > /dev/null
+
+  # get the new user_id for the recent add
+  USER_ID=$($PSQL "SELECT user_id FROM users WHERE username = '$USERNAME';")
+
+  # print the new user welcome message
+  echo "Welcome, $USERNAME! It looks like this is your first time here."
 else
-  # the user is already in db
-  GAMES_PLAYED=$($PSQL "select count(*) from games where user_id='$USER_ID'")
-  BEST_GAME=$($PSQL "select min(guesses) from games where user_id='$USER_ID'")
+
+  # if user exist, parse returned values
+  IFS="|" read USER_ID GAMES_PLAYED BEST_GAME <<< "$USER_INFO"
   echo "Welcome back, $USERNAME! You have played $GAMES_PLAYED games, and your best game took $BEST_GAME guesses."
 fi
 
+
 echo "Guess the secret number between 1 and 1000:"
-
-until [[ $GUESS_NUMBER == $RANDOM_NUMBER ]]
+while read GUESS
 do
-  ((COUNT_GUESSES++))
-  read GUESS_NUMBER 
-
-  # check if guess number is a number
-  if [[ ! $GUESS_NUMBER =~ ^[0-9]+$ ]]
+  # Validate integer
+  if [[ ! $GUESS =~ ^[0-9]+$ ]]
   then
     echo "That is not an integer, guess again:"
-  elif [[ $GUESS_NUMBER -gt $RANDOM_NUMBER ]]
-  then 
-    echo "It's lower than that, guess again:"
-  elif [[ $GUESS_NUMBER -lt $RANDOM_NUMBER ]]
+    continue
+  fi
+
+  ((NUMBER_OF_GUESSES++))
+
+  if [[ $GUESS -lt $SECRET_NUMBER ]]
   then
     echo "It's higher than that, guess again:"
+  elif [[ $GUESS -gt $SECRET_NUMBER ]]
+  then
+    echo "It's lower than that, guess again:"
+  else
+    break
   fi
 done
 
-USER_ID=$($PSQL "select user_id from users where username='$USERNAME'")
-RESULT=$($PSQL "insert into games (user_id, guesses) values ($USER_ID, $COUNT_GUESSES)")
-echo "You guessed it in $COUNT_GUESSES tries. The secret number was $RANDOM_NUMBER. Nice job!"
+$PSQL "INSERT INTO games(user_id, guesses) VALUES($USER_ID, $NUMBER_OF_GUESSES);" 
+
+echo "You guessed it in $NUMBER_OF_GUESSES tries. The secret number was $SECRET_NUMBER. Nice job!"
