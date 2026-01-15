@@ -11,7 +11,7 @@ read USERNAME
 USER_INFO=$($PSQL "
 SELECT u.user_id,
        COUNT(g.game_id),
-       COALCE(MIN(g.guesses), 0)
+       COALESCE(MIN(g.guesses), 0)
 FROM users u
 LEFT JOIN games g ON u.user_id = g.user_id
 WHERE u.username = '$USERNAME'
@@ -37,8 +37,13 @@ else
   echo "Welcome back, $USERNAME! You have played $GAMES_PLAYED games, and your best game took $BEST_GAME guesses."
 fi
 
-echo "Guess the secret number between 1 and 1000:"
+# generate a random number
+SECRET_NUMBER=$(( RANDOM % 1000 + 1 ))
 
+# generate a start (0 guesses) 
+NUMBER_OF_GUESSES=0
+
+echo "Guess the secret number between 1 and 1000:"
 while read GUESS
 do
   # Validate integer
