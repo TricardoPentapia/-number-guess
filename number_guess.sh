@@ -2,9 +2,8 @@
 # A number gessing game with a random number between 1 to 1000 that player must gess
 # define a PSQL connection
 PSQL="psql --username=freecodecamp --dbname=number_guess -t --no-align -c"
-echo -e "\n~~~~  Guess The Number  ~~~~\n"
 
-echo "Enter your username"
+echo "Enter your username:"
 read USERNAME
 
 # check if the user exist
