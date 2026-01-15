@@ -11,7 +11,7 @@ read USERNAME
 USER_INFO=$($PSQL "
 SELECT u.user_id,
        COUNT(g.game_id),
-       MIN(g.guesses)
+       COALCE(MIN(g.guesses), 0)
 FROM users u
 LEFT JOIN games g ON u.user_id = g.user_id
 WHERE u.username = '$USERNAME'
@@ -36,3 +36,31 @@ else
   IFS="|" read USER_ID GAMES_PLAYED BEST_GAME <<< "$USER_INFO"
   echo "Welcome back, $USERNAME! You have played $GAMES_PLAYED games, and your best game took $BEST_GAME guesses."
 fi
+
+echo "Guess the secret number between 1 and 1000:"
+
+while read GUESS
+do
+  # Validate integer
+  if [[ ! $GUESS =~ ^[0-9]+$ ]]
+  then
+    echo "That is not an integer, guess again:"
+    continue
+  fi
+
+  ((NUMBER_OF_GUESSES++))
+
+  if [[ $GUESS -lt $SECRET_NUMBER ]]
+  then
+    echo "It's higher than that, guess again:"
+  elif [[ $GUESS -gt $SECRET_NUMBER ]]
+  then
+    echo "It's lower than that, guess again:"
+  else
+    break
+  fi
+done
+
+$PSQL "INSERT INTO games(user_id, guesses) VALUES($USER_ID, $NUMBER_OF_GUESSES);"
+
+echo "You guessed it in $NUMBER_OF_GUESSES tries. The secret number was $SECRET_NUMBER. Nice job!"
