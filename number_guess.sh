@@ -1,1 +1,38 @@
 #!/bin/bash
+# A number gessing game with a random number between 1 to 1000 that player must gess
+# define a PSQL connection
+PSQL="psql --username=freecodecamp --dbname=number_guess -t --no-align -c"
+echo -e "\n~~~~  Guess The Number  ~~~~\n"
+
+echo "Enter your username"
+read USERNAME
+
+# check if the user exist
+USER_INFO=$($PSQL "
+SELECT u.user_id,
+       COUNT(g.game_id),
+       MIN(g.guesses)
+FROM users u
+LEFT JOIN games g ON u.user_id = g.user_id
+WHERE u.username = '$USERNAME'
+GROUP BY u.user_id;
+")
+
+# if user doesn't exist
+if [[ -z $USER_INFO ]]
+then
+  
+  # insert in to the users table
+  $PSQL "INSERT INTO users(username) VALUES('$USERNAME');"
+
+  # get the new user_id for the recent add
+  USER_ID=$($PSQL "SELECT user_id FROM users WHERE username = '$USERNAME';")
+
+  # print the new user welcome message
+  echo "Welcome, $USERNAME! It looks like this is your first time here."
+else
+
+  # if user exist, parse returned values
+  IFS="|" read USER_ID GAMES_PLAYED BEST_GAME <<< "$USER_INFO"
+  echo "Welcome back, $USERNAME! You have played $GAMES_PLAYED games, and your best game took $BEST_GAME guesses."
+fi
